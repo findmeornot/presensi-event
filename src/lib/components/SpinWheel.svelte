@@ -22,12 +22,16 @@
   let rafId = 0;
   let lastTimestamp = 0;
 
-  // Deceleration state
+  // Spin & deceleration state
   let decelerating = false;
+  let spinStartTime = 0;
   let decelStartAngle = 0;
   let decelTargetAngle = 0;
   let decelStartTime = 0;
-  const DECEL_DURATION_MS = 4200;
+  const FAST_SPIN_MS = 2200;
+  const FAST_SPIN_SPEED = Math.PI * 10; // ~5 rotations per second
+  const DECEL_DURATION_MS = 6000;
+  const EXTRA_ROTATIONS = 8;
 
   const PALETTE = [
     '#1d4ed8', // blue-700
@@ -167,7 +171,7 @@
     if (delta <= 0) delta += twoPi;
 
     decelStartAngle = currentAngle;
-    decelTargetAngle = currentAngle + delta + twoPi * 4;
+    decelTargetAngle = currentAngle + delta + twoPi * EXTRA_ROTATIONS;
     decelStartTime = performance.now();
     decelerating = true;
   }
@@ -177,16 +181,18 @@
     const isSpinning = spinning;
     const winnerId = targetWinnerId;
 
-    if (winnerId !== null && isSpinning && !decelerating) {
-      startDeceleration(winnerId, list);
-    }
-
     if (!isSpinning && !decelerating) {
+      spinStartTime = 0;
       drawWheel(currentAngle, list);
       return;
     }
 
-    lastTimestamp = performance.now();
+    const nowInit = performance.now();
+    if (isSpinning && spinStartTime === 0) {
+      spinStartTime = nowInit;
+    }
+
+    lastTimestamp = nowInit;
 
     function tick(now: number) {
       const dt = Math.min(0.05, (now - lastTimestamp) / 1000);
@@ -201,13 +207,18 @@
 
         if (t >= 1) {
           decelerating = false;
+          spinStartTime = 0;
           onSpinComplete();
           return;
         }
       } else if (isSpinning) {
-        // Steady fast spin (~2.8 rotations per second)
-        currentAngle += dt * Math.PI * 5.6;
+        // Fast spin phase first for smooth suspense before decelerating
+        currentAngle += dt * FAST_SPIN_SPEED;
         drawWheel(currentAngle, list);
+
+        if (winnerId !== null && now - spinStartTime >= FAST_SPIN_MS) {
+          startDeceleration(winnerId, list);
+        }
       }
 
       rafId = requestAnimationFrame(tick);
