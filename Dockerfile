@@ -27,4 +27,4 @@ COPY --from=builder /app/src/lib/server/db ./src/lib/server/db
 RUN mkdir -p /app/data
 
 EXPOSE 3000
-CMD ["node", "build"]
+CMD ["sh", "-c", "npm run db:migrate && node build"]
